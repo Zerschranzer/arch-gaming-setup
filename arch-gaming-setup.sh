@@ -33,10 +33,19 @@ install_yay() {
     if ! command -v yay &> /dev/null; then
         echo "Installing yay..."
         sudo pacman -S --needed --noconfirm git base-devel
-        git clone https://aur.archlinux.org/yay-bin.git
-        cd yay-bin || exit
-        makepkg -si --noconfirm
-        cd .. && rm -rf yay-bin
+        # Build in a scratch directory: the folder the script happens to be
+        # started from is often not writable (issue #1: "could not create
+        # work tree dir 'yay-bin': Permission denied" when run from a
+        # read-only location), and a half-written clone in the user's cwd
+        # is worse than none.
+        build_dir="$(mktemp -d)"
+        if git clone https://aur.archlinux.org/yay-bin.git "$build_dir/yay-bin"; then
+            ( cd "$build_dir/yay-bin" && makepkg -si --noconfirm )
+        else
+            echo "Could not clone yay-bin from the AUR - install it manually:"
+            echo "https://wiki.archlinux.org/title/yay"
+        fi
+        rm -rf "$build_dir"
         export PATH="$PATH:$HOME/.local/bin"
     else
         echo "yay is already installed."
